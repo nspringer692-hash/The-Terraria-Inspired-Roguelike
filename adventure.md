@@ -58,7 +58,7 @@ The adventurer hashmap should have at least these 4 keys.
   - `:location` -- The key of the current room.
   - `:inventory` -- A set of things the adventurer is holding.
   - `:tick`  -- An integer keeping track of how many moves the adventurer has made.
-  - `:seen` -- A set of the rooms the adventurer has already visited.
+  - `:seen` -- A set of the rooms the adventurer has already visited. Test 123
 
 Here's an example:
 
