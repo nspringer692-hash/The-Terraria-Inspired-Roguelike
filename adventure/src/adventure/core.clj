@@ -11,14 +11,48 @@
 ;; # The world
 
 (def init-rooms
-  {:foyer {:desc "The walls are freshly painted but do not have any pictures.  You get the feeling it was just created for a game or something."
+  {:foyer {:desc "The walls around you are filled with grass, vines and mold. You can hear metal creatching in your east. The sound seems to be coming in the south."
            :title "in the foyer"
-           :dir {:south :grue-pen}
+           :dir {:south :grue-pen
+                 :east :loot_room_1}
            :contents #{:raw-egg}}
-   :grue-pen {:desc "It is very dark.  You are about to be eaten by a grue."
+   :grue-pen {:desc "It is very dark. The light from the foyer has dimmed. You can feel something crawling across your spine. You have discovered a grue!"
               :title "in the grue pen"
-              :dir {:north :foyer}
-              :contents #{}}})
+              :dir {:north :foyer
+                    :south :rest_zone_1}
+              :contents #{}}
+   :rest_zone_1 {:desc "You have found a resting grounds. There is a fire and the grue is slain. You can rest and take some time until you are ready. !!You will not be able to come back once you go south!!"
+                 :title "in the resting grounds"
+                 :dir {:north :grue-pen
+                       :south :open_fields}
+                 :contents #{}}
+   :loot_room_1 {:desc "You have discovered a loot room. The area around you is glimmering, as if the walls are pure ruby and diamond. You see a chest in front of you, but it is shaking."
+                 :title "in a run-down loot room"
+                 :dir {:west :foyer}
+                 :contents #{}}
+   :open_fields {:desc "You have stepped from the resting grounds and feel the sun beaming on your face. The world in front of you is huge, grass at your feet and flowers glowing in front of you. You see a sign that says 'Don't mess with the eyes'. Weird."
+                 :title "the open flower fields"
+                 :dir {:west :man_eating_flowers
+                       :east :the_big_tree}
+                 :contents #{}}
+   :man_eating_flowers {:desc "The field seems to go on forever, but it seems like the flowers are moving. The wind is light, but the marigolds are vibrating. You feel nibbling at your feet. The flowers are alive!"
+                        :title "in a field of tiny marigolds"
+                        :dir {:east :open_fields}
+                        :contents #{}}
+   :the_big_tree {:desc "As you contine down the plains, a big oak tree seems to be swaying in the wind. You walk up as you notice that there is red fruit in its leaves. As you pick it, you feel wooden eyes staring at you. The tree is staring..."
+                  :title "staring a giant oak tree"
+                  :dir {:west :open_fields
+                        :south :loot_room_2}
+                  :contents #{}}
+   :loot_room_2 {:desc "The oak tree was guarding a chest! There are vines on an old creaking wooden chest, there is a sword covered in thistle inside!"
+                 :title "in the oak's chest room"
+                 :dir {:north :the_big_tree}
+                 :contents #{}}
+   :sprout_field {:desc "There are sprouts int front of you, chucking sticks. They are mad at you for some reason. It feels as if these twigs ran away from home, just to follow you..."
+                  :title "in front of three angry sprouts"
+                  :dir {:south :the_big_tree}
+                  :contents #{}}})
+
 
 (def init-items
   {:raw-egg {:desc "This is a raw egg.  You probably want to cook it before eating it."
@@ -28,6 +62,10 @@
   {:location :foyer
    :inventory #{}
    :tick 0
+   :total_health 10
+   :health_left 10
+   :attack 2
+   :level 1
    :seen #{}})
 
 (def init-state
@@ -66,10 +104,13 @@
   [state dir]
   (let [location (get-in state [:adventurer :location])
         dest (get-in state [:rooms location :dir dir])]
-    (if (nil? dest)
-      (do (println "You can't go that way.")
-          state)
-      (assoc-in state [:adventurer :location] dest))))
+    (cond
+      (and (= dir :north) (= location :open_fields)) (do (println "You are not allowed to go back, the campfire has been caved in.")
+                                                         state)
+      (nil? dest) (do (println "You can't go that way.")
+                      state)
+      :else (assoc-in state [:adventurer :location] dest))))
+
 
 (defn quit [state]
   (println "Goodbye!")
@@ -83,8 +124,17 @@
   (match command
     [:north]       (go state :north)
     [:go :north]   (go state :north)
+    [:n]           (go state :north)
+    [:go :n]       (go state :north)
     [:south]       (go state :south)
     [:go :south]   (go state :south)
+    [:s]           (go state :south)
+    [:go :s]       (go state :south)
+    [:west]        (go state :west)
+    [:go :west]    (go state :west)
+    [:east]        (go state :east)
+    [:go :east]    (go state :east)
+
     ;; TODO: n/s/e/w, east, west, look, examine, inventory, take, drop, ...
     [:quit]        (quit state)
     :else          (do (println "I don't understand.") state)))
@@ -100,8 +150,10 @@
           _ (print "> ")
           _ (flush)
           line (read-line)]
-      (if (nil? line)                   ; end of input (Ctrl+D)
-        (quit state)
-        (let [new-state (respond state (canonicalize line))]
-          (when-not (:done new-state)
-            (recur (update-in new-state [:adventurer :tick] inc))))))))
+      (let [hp (-> state :adventurer :total_health) hp_left (-> state :adventurer :health_left)
+            _ (println "You have" hp_left "/" hp "left")]
+        (if (nil? line)                   ; end of input (Ctrl+D)
+          (quit state)
+          (let [new-state (respond state (canonicalize line))]
+            (when-not (:done new-state)
+              (recur (update-in new-state [:adventurer :tick] inc)))))))))
