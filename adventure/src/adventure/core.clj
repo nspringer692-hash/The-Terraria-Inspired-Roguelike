@@ -10,6 +10,11 @@
 
 ;; # The world
 
+(defrecord Weapon [name damage])
+
+(def wood_sword [->Weapon "Wooden Sword" 1])
+(def zombie_arm [->Weapon "Zombie Arm" 2])
+
 (def init-rooms
   {:foyer {:desc "The walls around you are filled with grass, vines and mold. You can hear metal creatching in your east. The sound seems to be coming in the south."
            :title "in the foyer"
@@ -33,7 +38,8 @@
    :open_fields {:desc "You have stepped from the resting grounds and feel the sun beaming on your face. The world in front of you is huge, grass at your feet and flowers glowing in front of you. You see a sign that says 'Don't mess with the eyes'. Weird."
                  :title "the open flower fields"
                  :dir {:west :man_eating_flowers
-                       :east :the_big_tree}
+                       :east :the_big_tree
+                       :south :sprout_field}
                  :contents #{}}
    :man_eating_flowers {:desc "The field seems to go on forever, but it seems like the flowers are moving. The wind is light, but the marigolds are vibrating. You feel nibbling at your feet. The flowers are alive!"
                         :title "in a field of tiny marigolds"
@@ -44,14 +50,25 @@
                   :dir {:west :open_fields
                         :south :loot_room_2}
                   :contents #{}}
-   :loot_room_2 {:desc "The oak tree was guarding a chest! There are vines on an old creaking wooden chest, there is a sword covered in thistle inside!"
+   :loot_room_2 {:desc "The oak tree was guarding a chest! There are vines on an old creaking wooden chest, there is... an arm of a zombie? You don't question it."
                  :title "in the oak's chest room"
                  :dir {:north :the_big_tree}
                  :contents #{}}
    :sprout_field {:desc "There are sprouts int front of you, chucking sticks. They are mad at you for some reason. It feels as if these twigs ran away from home, just to follow you..."
                   :title "in front of three angry sprouts"
-                  :dir {:south :the_big_tree}
-                  :contents #{}}})
+                  :dir {:north :open_fields
+                        :south :slime_fall}
+                  :contents #{}}
+   :slime_fall {:desc "As you get deeper and deeper into the fields, you notice gelatin starting to fall from the sky. It seems that slime is falling, and you are caught in the middle. Three slimes land on your head. You are being attacked!"
+                :title "being swarmed by flying slimes"
+                :dir {:north :sprout_field
+                      :south :king_slime}
+                :contents #{}}
+   :king_slime {:desc "Finally, after spaying the slimes in your path, you feel the ground rumble, birds are flying away. It feels like the earth is shaking. A slime the size of a house has fallen right in front of you. 
+There's a crown with sparkling jewels on top of its head. Its presence makes you shiver, you are in for the fight of your life!"
+                :title "in front of the king himself, King Slime!"
+                :dir {:north :slime_fall}
+                :contents #{}}})
 
 
 (def init-items
@@ -66,6 +83,7 @@
    :health_left 10
    :attack 2
    :level 1
+   :in_battle? false
    :seen #{}})
 
 (def init-state
@@ -108,9 +126,18 @@
       (and (= dir :north) (= location :open_fields)) (do (println "You are not allowed to go back, the campfire has been caved in.")
                                                          state)
       (nil? dest) (do (println "You can't go that way.")
-                      state)
-      :else (assoc-in state [:adventurer :location] dest))))
+                      state) 
+      ([:adventurer :in_battle?] false) ()
+      :else
+      
+      (let [new-state (-> state
+                                (assoc-in [:adventurer :in_battle?] true)
+                                (assoc-in [:adventurer :location] dest)
+                                (update-in [:adventurer :seen] conj dest))]
 
+              (doseq [item (get-in new-state [:adventurer :seen])]
+                (println item)) 
+              new-state))))
 
 (defn quit [state]
   (println "Goodbye!")
