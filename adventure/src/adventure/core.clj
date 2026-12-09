@@ -84,7 +84,9 @@ There's a crown with sparkling jewels on top of its head. Its presence makes you
    :attack 2
    :level 1
    :in_battle? false
-   :seen #{}})
+   :weapon wood_sword
+   :seen #{}
+   :visited #{}})
 
 (def init-state
   {:rooms init-rooms
@@ -126,18 +128,42 @@ There's a crown with sparkling jewels on top of its head. Its presence makes you
       (and (= dir :north) (= location :open_fields)) (do (println "You are not allowed to go back, the campfire has been caved in.")
                                                          state)
       (nil? dest) (do (println "You can't go that way.")
-                      state) 
-      ([:adventurer :in_battle?] false) ()
+                      state)
+      ;; ([:adventurer :in_battle?] false) ()
       :else
-      
+    
       (let [new-state (-> state
-                                (assoc-in [:adventurer :in_battle?] true)
-                                (assoc-in [:adventurer :location] dest)
-                                (update-in [:adventurer :seen] conj dest))]
+                          (assoc-in [:adventurer :in_battle?] true)
+                          (assoc-in [:adventurer :location] dest))]
+    
+        (doseq [item (get-in new-state [:adventurer :seen])]
+          (println item))
+        new-state))))
 
-              (doseq [item (get-in new-state [:adventurer :seen])]
-                (println item)) 
-              new-state))))
+
+;; seen_rooms gives you the list of rooms that the player has been to
+;; location gives you 
+(defn examine [state]
+  (let [location (get-in state [:adventurer :location])
+        seen_rooms (get-in state [:adventurer :visited])]
+    
+    (cond
+      (and (= location :loot_room_2) (not (contains? seen_rooms location))) 
+      (do
+        (println "You open the prickly chest and collect the zombie. It is squirming in your hand... eww.") 
+        (-> state 
+            (assoc-in [:adventurer :weapon] zombie_arm)
+            (update-in [:adventurer :visited] conj location))
+        
+        
+        )
+      
+      (contains? seen_rooms location)
+      (do
+        (println "You have looted everyrhing in this room")
+        state) 
+      :else
+      (do (println "There is nothing to examine") state))))
 
 (defn quit [state]
   (println "Goodbye!")
@@ -161,7 +187,8 @@ There's a crown with sparkling jewels on top of its head. Its presence makes you
     [:go :west]    (go state :west)
     [:east]        (go state :east)
     [:go :east]    (go state :east)
-
+    [:examine]     (examine state)
+    
     ;; TODO: n/s/e/w, east, west, look, examine, inventory, take, drop, ...
     [:quit]        (quit state)
     :else          (do (println "I don't understand.") state)))
