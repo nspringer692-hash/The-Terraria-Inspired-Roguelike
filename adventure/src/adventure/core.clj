@@ -10,37 +10,43 @@
 
 ;; # The world
 
-(defrecord Weapon [name damage])
+(defrecord Weapon [name damage location])
 
-(def wood_sword [->Weapon "Wooden Sword" 1])
-(def zombie_arm [->Weapon "Zombie Arm" 2])
+(def wood_sword (->Weapon "Wooden Sword" 1 :foyer))
+(def zombie_arm (->Weapon "Zombie Arm" 2 :loot_room_1))
+(def weapons [wood_sword zombie_arm])
 
 (def init-rooms
   {:foyer {:desc "The walls around you are filled with grass, vines and mold. You can hear metal creatching in your east. The sound seems to be coming in the south."
            :title "in the foyer"
            :dir {:south :grue-pen
                  :east :loot_room_1}
-           :contents #{:raw-egg}}
+           :contents #{:raw-egg}
+           :conains_weapon? false}
    :grue-pen {:desc "It is very dark. The light from the foyer has dimmed. You can feel something crawling across your spine. You have discovered a grue!"
               :title "in the grue pen"
               :dir {:north :foyer
                     :south :rest_zone_1}
-              :contents #{}}
+              :contents #{}
+              :conains_weapon? false}
    :rest_zone_1 {:desc "You have found a resting grounds. There is a fire and the grue is slain. You can rest and take some time until you are ready. !!You will not be able to come back once you go south!!"
                  :title "in the resting grounds"
                  :dir {:north :grue-pen
                        :south :open_fields}
-                 :contents #{}}
+                 :contents #{}
+                 :conains_weapon? false}
    :loot_room_1 {:desc "You have discovered a loot room. The area around you is glimmering, as if the walls are pure ruby and diamond. You see a chest in front of you, but it is shaking."
                  :title "in a run-down loot room"
                  :dir {:west :foyer}
-                 :contents #{}}
+                 :contents #{}
+                 :conains_weapon? false}
    :open_fields {:desc "You have stepped from the resting grounds and feel the sun beaming on your face. The world in front of you is huge, grass at your feet and flowers glowing in front of you. You see a sign that says 'Don't mess with the eyes'. Weird."
                  :title "the open flower fields"
                  :dir {:west :man_eating_flowers
                        :east :the_big_tree
                        :south :sprout_field}
-                 :contents #{}}
+                 :contents #{}
+                 :conains_weapon? false}
    :man_eating_flowers {:desc "The field seems to go on forever, but it seems like the flowers are moving. The wind is light, but the marigolds are vibrating. You feel nibbling at your feet. The flowers are alive!"
                         :title "in a field of tiny marigolds"
                         :dir {:east :open_fields}
@@ -48,32 +54,38 @@
    :the_big_tree {:desc "As you contine down the plains, a big oak tree seems to be swaying in the wind. You walk up as you notice that there is red fruit in its leaves. As you pick it, you feel wooden eyes staring at you. The tree is staring..."
                   :title "staring a giant oak tree"
                   :dir {:west :open_fields
-                        :south :loot_room_2}
+                        :south :loot_room_2 
+                        :conains_weapon? false}
                   :contents #{}}
    :loot_room_2 {:desc "The oak tree was guarding a chest! There are vines on an old creaking wooden chest, there is... an arm of a zombie? You don't question it."
                  :title "in the oak's chest room"
                  :dir {:north :the_big_tree}
-                 :contents #{}}
+                 :contents #{}
+                 :conains_weapon? true}
    :sprout_field {:desc "There are sprouts int front of you, chucking sticks. They are mad at you for some reason. It feels as if these twigs ran away from home, just to follow you..."
                   :title "in front of three angry sprouts"
                   :dir {:north :open_fields
                         :south :slime_fall}
-                  :contents #{}}
+                  :contents #{}
+                  :conains_weapon? false}
    :slime_fall {:desc "As you get deeper and deeper into the fields, you notice gelatin starting to fall from the sky. It seems that slime is falling, and you are caught in the middle. Three slimes land on your head. You are being attacked!"
                 :title "being swarmed by flying slimes"
                 :dir {:north :sprout_field
                       :south :king_slime}
-                :contents #{}}
+                :contents #{}
+                :conains_weapon? false}
    :king_slime {:desc "Finally, after spaying the slimes in your path, you feel the ground rumble, birds are flying away. It feels like the earth is shaking. A slime the size of a house has fallen right in front of you. 
 There's a crown with sparkling jewels on top of its head. Its presence makes you shiver, you are in for the fight of your life!"
                 :title "in front of the king himself, King Slime!"
                 :dir {:north :slime_fall}
-                :contents #{}}})
+                :contents #{}
+                :conains_weapon? false}})
 
 
 (def init-items
   {:raw-egg {:desc "This is a raw egg.  You probably want to cook it before eating it."
-             :name "a raw egg"}})
+             :name "a raw egg"
+             }})
 
 (def init-adventurer
   {:location :foyer
@@ -145,25 +157,38 @@ There's a crown with sparkling jewels on top of its head. Its presence makes you
 ;; location gives you 
 (defn examine [state]
   (let [location (get-in state [:adventurer :location])
-        seen_rooms (get-in state [:adventurer :visited])]
-    
+        seen_rooms (get-in state [:adventurer :visited])
+        items (get-in state [:rooms location :contents])
+        weapon (some #(when (= (:location %) location) %) weapons)]
+
     (cond
-      (and (= location :loot_room_2) (not (contains? seen_rooms location))) 
-      (do
-        (println "You open the prickly chest and collect the zombie. It is squirming in your hand... eww.") 
-        (-> state 
-            (assoc-in [:adventurer :weapon] zombie_arm)
-            (update-in [:adventurer :visited] conj location))
-        
-        
+      (not (contains? seen_rooms location))
+      (do 
+        (if (and (empty? items) (nil? weapon))
+          (do
+            (println "There is nothing to examine")
+            (update-in state [:adventurer :visited] conj location))
+          (let [new_state (-> state
+                              (update-in [:adventurer :inventory] into items)
+                              (update-in [:adventurer :visited] conj location))] 
+            (if (seq items)
+              (println "You found some items on the ground."))
+            (if weapon 
+              (do
+                (println "You found a weapon!")
+                (assoc-in new_state [:adventurer :weapon] weapon))
+              new_state))) 
         )
-      
       (contains? seen_rooms location)
-      (do
-        (println "You have looted everyrhing in this room")
-        state) 
+        (do
+          (println "You have looted everything in this room")
+          state)
       :else
       (do (println "There is nothing to examine") state))))
+      
+
+      
+     
 
 (defn quit [state]
   (println "Goodbye!")
