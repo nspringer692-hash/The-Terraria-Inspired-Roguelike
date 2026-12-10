@@ -187,7 +187,20 @@ There's a crown with sparkling jewels on top of its head. Its presence makes you
       (do (println "There is nothing to examine") state))))
       
 
-      
+
+(defn check_inventory [state]
+  (let [items (get-in state [:adventurer :inventory])
+        size (get-in state [:adventurer :inventory] count)] 
+    (if (empty? items)
+      (println "You have nothing, go get some junk bum!"))
+    (if (not (empty? items))
+             (do
+               (println "You have these items:")
+               (doseq [item (butlast items)]
+                 (println (name item) "\n"))
+               (println (name (last items)))
+               (println "Use it wisely"))))
+  state)
      
 
 (defn quit [state]
@@ -213,6 +226,7 @@ There's a crown with sparkling jewels on top of its head. Its presence makes you
     [:east]        (go state :east)
     [:go :east]    (go state :east)
     [:examine]     (examine state)
+    [:inventory]   (check_inventory state)
     
     ;; TODO: n/s/e/w, east, west, look, examine, inventory, take, drop, ...
     [:quit]        (quit state)
