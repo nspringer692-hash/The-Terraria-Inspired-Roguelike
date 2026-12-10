@@ -13,6 +13,8 @@ See below for more details.
 
 ## Rooms
 
+
+
 A room description will have the following keys:
 
  - `:desc` -- a long description of the room.  This should be printed the first time an adventurer
