@@ -34,7 +34,7 @@
            :dir {:south :grue-pen
                  :east :loot_room_1}
            :contents #{:raw-egg}
-           :conains_weapon? false 
+           :conains_weapon? false
            :to_battle? false
            :enemies #{}
            :id 0}
@@ -85,7 +85,7 @@
    :the_big_tree {:desc "As you contine down the plains, a big oak tree seems to be swaying in the wind. You walk up as you notice that there is red fruit in its leaves. As you pick it, you feel wooden eyes staring at you. The tree is staring..."
                   :title "staring a giant oak tree"
                   :dir {:west :open_fields
-                        :south :loot_room_2 
+                        :south :loot_room_2
                         :conains_weapon? false}
                   :contents #{}
                   :contains_weapon? false
@@ -131,8 +131,7 @@ There's a crown with sparkling jewels on top of its head. Its presence makes you
 
 (def init-items
   {:raw-egg {:desc "This is a raw egg.  You probably want to cook it before eating it."
-             :name "a raw egg"
-             }})
+             :name "a raw egg"}})
 
 (def init-adventurer
   {:location :foyer
@@ -167,10 +166,10 @@ There's a crown with sparkling jewels on top of its head. Its presence makes you
 ;; Unlike the interaction MP, these actions print their output directly and
 ;; return only the new state.
 
-(defn battle_state [state] 
-  
+(defn battle_state [state]
+  "puts you into battle"
   (let [location (get-in state [:adventurer :location])
-        enemies (get-in state [:rooms location :enemies])] 
+        enemies (get-in state [:rooms location :enemies])]
     (if (empty? enemies)
       (do
         (println "There are no enemies here") state)
@@ -178,11 +177,10 @@ There's a crown with sparkling jewels on top of its head. Its presence makes you
         (println "You have encountered something! You have encountered:")
         (doseq [enemy enemies]
           (println (:name enemy)))
-        (assoc-in state [:adventurer :in_battle?] true)
-        ))))
-      
-    
-    
+        (assoc-in state [:adventurer :in_battle?] true)))))
+
+
+
 
 (defn status
   "Say where the adventurer is.  Give the long description on the first visit."
@@ -206,8 +204,8 @@ There's a crown with sparkling jewels on top of its head. Its presence makes you
                       (println "There are still enemies here; you can't leave!")
                       state)
       (and (= dir :north) (= location :open_fields)) (do
-        (println "You are not allowed to go back, the campfire has been caved in.")
-        state)
+                                                       (println "You are not allowed to go back, the campfire has been caved in.")
+                                                       state)
       (nil? dest) (do
                     (println "You can't go that way.")
                     state)
@@ -223,49 +221,71 @@ There's a crown with sparkling jewels on top of its head. Its presence makes you
   (let [location (get-in state [:adventurer :location])
         seen_rooms (get-in state [:adventurer :visited])
         items (get-in state [:rooms location :contents])
-        weapon (some #(when (= (:location %) location) %) weapons)]
+        weapon (some #(when (= (:location %) location) %) weapons)
+        in_battle (get-in state [:adventurer :in_battle?])]
 
     (cond
+      in_battle
+      (do
+        (println "You cannot see anything around you, there are enemies in front of you!") state)
       (not (contains? seen_rooms location))
-      (do 
+      (do
         (if (and (empty? items) (nil? weapon))
           (do
             (println "There is nothing to examine")
             (update-in state [:adventurer :visited] conj location))
           (let [new_state (-> state
                               (update-in [:adventurer :inventory] into items)
-                              (update-in [:adventurer :visited] conj location))] 
+                              (update-in [:adventurer :visited] conj location))]
             (if (seq items)
               (println "You found some items on the ground."))
-            (if weapon 
+            (if weapon
               (do
                 (println "You found a weapon!")
                 (assoc-in new_state [:adventurer :weapon] weapon))
-              new_state))) 
-        )
+              new_state))))
       (contains? seen_rooms location)
       (do
         (println "You have looted everything in this room")
         state)
       :else
       (do (println "There is nothing to examine") state))))
-      
+
 
 
 (defn check_inventory [state]
   (let [items (get-in state [:adventurer :inventory])
-        size (get-in state [:adventurer :inventory] count)] 
-    (if (empty? items)
-      (println "You have nothing, go get some junk bum!"))
-    (if (not (empty? items))
-             (do
-               (println "You have these items:")
-               (doseq [item (butlast items)]
-                 (println (name item) "\n"))
-               (println (name (last items)))
-               (println "Use it wisely"))))
+        size (get-in state [:adventurer :inventory] count)
+        in_battle (get-in state [:adventurer :in_battle?])]
+    (cond
+      in_battle
+      (do
+        (println "You cannot check your inventory in battle"))
+      (empty? items)
+      (do
+        (println "You have nothing, go get some junk bum!"))
+      (not (empty? items))
+      (do
+        (println "You have these items:")
+        (doseq [item (butlast items)]
+          (println (name item) "\n"))
+        (println (name (last items)))
+        (println "Use it wisely"))))
   state)
-     
+
+;; here the idea will be to be used when the player attacks an enemy
+(defn choose_attack [state enemy_idx]
+  (let [damage (get-in state [:adventurer :weapon :damage])
+        location (get-in state [:adventurer :location])
+        enemies (get-in state [:rooms location :enemies])
+        enemy_list_size (count enemies)]
+    
+    (cond
+      (not (< enemy_idx enemy_list_size))
+      (do (println "That enemy doesn't exist"))))
+  
+  
+  )
 
 (defn quit [state]
   (println "Goodbye!")
@@ -293,6 +313,7 @@ There's a crown with sparkling jewels on top of its head. Its presence makes you
     [:inventory]   (check_inventory state)
     [:i]           (check_inventory state)
     [:battle]      (battle_state state)
+    [:attack index] (choose_attack state index)
     
     ;; TODO:  examine, take, drop, ...
     [:quit]        (quit state)
