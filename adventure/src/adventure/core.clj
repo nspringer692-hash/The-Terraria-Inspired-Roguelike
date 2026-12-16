@@ -16,8 +16,8 @@
 (defrecord Enemy [name desc attack_descs attacks health])
 
 (def grue (->Enemy "Grue" "The ghose figure floats above the ground, staring at you from the distance"
-                   {0 "The grue swings at you"
-                    1 "The grue projects its shadow towards you"}
+                   {0 "A grue swings at you, dealing 1 damage"
+                    1 "A grue projects its shadow towards you, dealing 2 damage"}
                    {0 1
                     1 2} 5))
 
@@ -45,7 +45,7 @@
               :contents #{}
               :conains_weapon? false
               :to_battle? true
-              :enemies #{grue}
+              :enemies [grue grue]
               :id 1}
    :rest_zone_1 {:desc "You have found a resting grounds. There is a fire and the grue is slain. You can rest and take some time until you are ready. !!You will not be able to come back once you go south!!"
                  :title "in the resting grounds"
@@ -54,7 +54,7 @@
                  :contents #{}
                  :conains_weapon? false
                  :to_battle? false
-                 :enemies #{}
+                 :enemies []
                  :id 2}
    :loot_room_1 {:desc "You have discovered a loot room. The area around you is glimmering, as if the walls are pure ruby and diamond. You see a chest in front of you, but it is shaking."
                  :title "in a run-down loot room"
@@ -62,7 +62,7 @@
                  :contents #{}
                  :conains_weapon? false
                  :to_battle? false
-                 :enemies #{}
+                 :enemies []
                  :id 3}
    :open_fields {:desc "You have stepped from the resting grounds and feel the sun beaming on your face. The world in front of you is huge, grass at your feet and flowers glowing in front of you. You see a sign that says 'Don't mess with the eyes'. Weird."
                  :title "the open flower fields"
@@ -72,7 +72,7 @@
                  :contents #{}
                  :conains_weapon? false
                  :to_battle? false
-                 :enemies #{}
+                 :enemies []
                  :id 4}
    :man_eating_flowers {:desc "The field seems to go on forever, but it seems like the flowers are moving. The wind is light, but the marigolds are vibrating. You feel nibbling at your feet. The flowers are alive!"
                         :title "in a field of tiny marigolds"
@@ -80,7 +80,7 @@
                         :contents #{}
                         :contains_weapon? false
                         :to_battle? false
-                        :enemies #{}
+                        :enemies []
                         :id 5}
    :the_big_tree {:desc "As you contine down the plains, a big oak tree seems to be swaying in the wind. You walk up as you notice that there is red fruit in its leaves. As you pick it, you feel wooden eyes staring at you. The tree is staring..."
                   :title "staring a giant oak tree"
@@ -90,7 +90,7 @@
                   :contents #{}
                   :contains_weapon? false
                   :to_battle? false
-                  :enemies #{}
+                  :enemies []
                   :id 6}
    :loot_room_2 {:desc "The oak tree was guarding a chest! There are vines on an old creaking wooden chest, there is... an arm of a zombie? You don't question it."
                  :title "in the oak's chest room"
@@ -98,7 +98,7 @@
                  :contents #{}
                  :conains_weapon? true
                  :to_battle? false
-                 :enemies #{}
+                 :enemies []
                  :id 7}
    :sprout_field {:desc "There are sprouts int front of you, chucking sticks. They are mad at you for some reason. It feels as if these twigs ran away from home, just to follow you..."
                   :title "in front of three angry sprouts"
@@ -107,7 +107,7 @@
                   :contents #{}
                   :conains_weapon? false
                   :to_battle? false
-                  :enemies #{}
+                  :enemies []
                   :id 8}
    :slime_fall {:desc "As you get deeper and deeper into the fields, you notice gelatin starting to fall from the sky. It seems that slime is falling, and you are caught in the middle. Three slimes land on your head. You are being attacked!"
                 :title "being swarmed by flying slimes"
@@ -116,7 +116,7 @@
                 :contents #{}
                 :conains_weapon? false
                 :to_battle? false
-                :enemies #{}
+                :enemies []
                 :id 9}
    :king_slime {:desc "Finally, after spaying the slimes in your path, you feel the ground rumble, birds are flying away. It feels like the earth is shaking. A slime the size of a house has fallen right in front of you. 
 There's a crown with sparkling jewels on top of its head. Its presence makes you shiver, you are in for the fight of your life!"
@@ -125,7 +125,7 @@ There's a crown with sparkling jewels on top of its head. Its presence makes you
                 :contents #{}
                 :conains_weapon? false
                 :to_battle? false
-                :enemies #{}
+                :enemies []
                 :id 10}})
 
 
@@ -254,8 +254,7 @@ There's a crown with sparkling jewels on top of its head. Its presence makes you
 
 
 (defn check_inventory [state]
-  (let [items (get-in state [:adventurer :inventory])
-        size (get-in state [:adventurer :inventory] count)
+  (let [items (get-in state [:adventurer :inventory]) 
         in_battle (get-in state [:adventurer :in_battle?])]
     (cond
       in_battle
@@ -278,14 +277,43 @@ There's a crown with sparkling jewels on top of its head. Its presence makes you
   (let [damage (get-in state [:adventurer :weapon :damage])
         location (get-in state [:adventurer :location])
         enemies (get-in state [:rooms location :enemies])
-        enemy_list_size (count enemies)]
-    
-    (cond
-      (not (< enemy_idx enemy_list_size))
-      (do (println "That enemy doesn't exist"))))
-  
-  
-  )
+        enemy_list_size (count enemies)
+        enemy_idx (parse-long (name enemy_idx))]
+
+    (if
+     (or (nil? enemy_idx) (>= enemy_idx enemy_list_size) (< enemy_idx 0))
+      (do
+        (println "That is not an enemy!") state)
+      (do
+        (println "You dealt" damage "damage!")
+        (Thread/sleep 1000)
+
+        ;; iterating through enemy attacks
+
+        ;; To clear confusion, attack_list is the descriptions of the given enemy and the attack_desc gets
+        ;; that exact wording. The attack amount is the size of the enemy's attack pool. Chosen attack is pretty
+        ;; self explainatory.
+
+        (let [new_state
+              (reduce
+               (fn [current-state enemy]
+                 (let [attack_list (:attack_descs enemy)
+                       attack_amount (count attack_list)
+                       chosen_attack (rand-int attack_amount)
+                       attack_damage (get (:attacks enemy) chosen_attack)
+                       attack_desc (get attack_list chosen_attack)
+                       enemy_health (:health enemy)]
+                   
+                   (if (> enemy_health 0)
+                     (do
+                       (println attack_desc)
+                       (Thread/sleep 1000)
+                       (update-in current-state [:adventurer :health_left] - attack_damage)) current-state)))
+               state
+               enemies)]
+          (println "You have" (get-in new_state [:adventurer :health_left]) "/"
+                   (get-in new_state [:adventurer :total_health])
+                   "health left") new_state)))))
 
 (defn quit [state]
   (println "Goodbye!")
@@ -330,10 +358,8 @@ There's a crown with sparkling jewels on top of its head. Its presence makes you
           _ (print "> ")
           _ (flush)
           line (read-line)]
-      (let [hp (-> state :adventurer :total_health) hp_left (-> state :adventurer :health_left)
-            _ (println "You have" hp_left "/" hp "left")]
-        (if (nil? line)                   ; end of input (Ctrl+D)
-          (quit state)
-          (let [new-state (respond state (canonicalize line))]
-            (when-not (:done new-state)
-              (recur (update-in new-state [:adventurer :tick] inc)))))))))
+      (if (nil? line)                     ; end of input (Ctrl+D)
+        (quit state)
+        (let [new-state (respond state (canonicalize line))]
+          (when-not (:done new-state)
+            (recur (update-in new-state [:adventurer :tick] inc))))))))
