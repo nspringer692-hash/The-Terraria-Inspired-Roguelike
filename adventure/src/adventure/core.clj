@@ -4,9 +4,6 @@
 
 ;; # Adventure
 ;;
-;; A starting point for the adventure project.  This runs as-is: you can walk
-;; between the two rooms and quit.  Everything else is up to you.
-;; See adventure.md for the requirements.
 
 ;; # The world
 
@@ -16,18 +13,19 @@
 
 ;; rand ints
 
+;;xp values for each level needed to level up
 
 (defrecord XP_Values [levels values])
 (def levels (->XP_Values [0 1 2 3 4 5 6 7 8 9 10] [10 20 30 50 100 175 250 350 500 780 1000]))
 
-
+;; all enemies, their stats and descriptions
 (defrecord Enemy [name desc attack_descs attacks health xp])
 
 (def grue (->Enemy "Grue" "The ghose figure floats above the ground, staring at you from the distance"
                    {0 "A grue swings at you, dealing 1 damage"
                     1 "A grue projects its shadow towards you, dealing 2 damage"}
                    {0 1
-                    1 2} 3 10))
+                    1 2} 3 5))
 
 (def mimic (->Enemy "Mimic" "There is a chest there, but it seems off, the mimic lunges!"
                     {0 "The mimic lunges at you, ripping you to pieces, dealing 5 damage"}
@@ -64,12 +62,15 @@
 ;; Weapon object, helps the player deal more damage
 (defrecord Weapon [name damage location])
 
+;; the weapons in the game
 (def wood_sword (->Weapon "Wooden Sword" 1 :foyer))
 (def zombie_arm (->Weapon "Zombie Arm" 2 :loot_room_2))
 (def beam_sword (->Weapon "Beam Sword" 5 :loot_room_1))
 (def starfury (->Weapon "Starfury" 3 :king_slime))
 (def weapons [wood_sword zombie_arm beam_sword])
 
+
+;; each room, their descriptions, contents, enemies and id
 (def init-rooms
   {:foyer {:desc "The walls around you are filled with grass, vines and mold. You can hear metal creatching in your east. The sound seems to be coming in the south."
            :title "in the foyer"
@@ -170,6 +171,7 @@ There's a crown with sparkling jewels on top of its head. Its presence makes you
                 :enemies [king-slime]
                 :id 10}})
 
+;; helpers
 (defn remove_here [n idx]
   (into (subvec n 0 idx) (subvec n (inc idx)))
   )
@@ -220,6 +222,8 @@ There's a crown with sparkling jewels on top of its head. Its presence makes you
 ;; Unlike the interaction MP, these actions print their output directly and
 ;; return only the new state.
 
+;; battle_state initiates the fight when you call battle in a room with an active enemy. This will not proc if there is no enemy or
+;; you are already in battle
 (defn battle_state [state]
   "puts you into battle"
   (let [location (get-in state [:adventurer :location])
@@ -236,7 +240,7 @@ There's a crown with sparkling jewels on top of its head. Its presence makes you
 
 
 
-
+;; basically status tells you where you are
 (defn status
   "Say where the adventurer is.  Give the long description on the first visit."
   [state]
@@ -249,6 +253,9 @@ There's a crown with sparkling jewels on top of its head. Its presence makes you
     (println)
     (update-in state [:adventurer :seen] conj location)))
 
+;; go determines where you go when you say "south, west, north or east"
+;; some blockades are in place to avoid cheating
+;; you are no allowed to move in the presence of an enemy in the same room
 (defn go
   "Move in direction dir, if there is an exit that way."
   [state dir]
@@ -276,7 +283,11 @@ There's a crown with sparkling jewels on top of its head. Its presence makes you
         new-state))))
 
 ;; seen_rooms gives you the list of rooms that the player has been to
-;; location gives you 
+;; location gives you
+
+
+;; examine is active when you call 'examine' and won't proc in battle. This will give you the ability
+;; to pick items and weapons if any are on the ground
 (defn examine [state]
   (let [location (get-in state [:adventurer :location])
         seen_rooms (get-in state [:adventurer :visited])
@@ -312,7 +323,7 @@ There's a crown with sparkling jewels on top of its head. Its presence makes you
       (do (println "There is nothing to examine") state))))
 
 
-
+;; check inventory is called when you call 'inventory', but won't proc in battle
 (defn check_inventory [state]
   (let [items (get-in state [:adventurer :inventory]) 
         in_battle (get-in state [:adventurer :in_battle?])]
@@ -333,6 +344,13 @@ There's a crown with sparkling jewels on top of its head. Its presence makes you
   state)
 
 ;; here the idea will be to be used when the player attacks an enemy
+
+;; once in battle, choose_attack will proc when you call attack 0, 1, etc. The location of the enemy in said arrangement will be attacked
+;; this function takes care of the entire turn, dealing your damage, then the enemy's damage back to you
+;; note that this won't proc outside of battle.
+;; Once you are both attacked, the battle will end if you are all the enemies dies. Once
+;; you die, you will keep your levels, but will reset back to the foyer with your wooden sword.
+;; If all enemies die, you get the xp and move on.
 (defn choose_attack [state enemy_idx]
   (let [damage (+ (get-in state [:adventurer :weapon :damage]) (get-in state [:adventurer :attack])) 
         location (get-in state [:adventurer :location])
@@ -353,9 +371,10 @@ There's a crown with sparkling jewels on top of its head. Its presence makes you
               _ (doseq [enemy damaged-enemies]
                   (let [enemy_name (get enemy :name)
                         enemy_health (get enemy :health)]
-                    (println "A" enemy_name "has" enemy_health "left")))
+                    (println "A" enemy_name "has" enemy_health " health left")))
               _ (Thread/sleep 1000)
               new_state
+              ;; iteration through all the enemy attacks, all attacking you
               (reduce
                (fn [current-state [idx enemy]]
 
@@ -390,10 +409,11 @@ There's a crown with sparkling jewels on top of its head. Its presence makes you
                     level (get-in new_state [:adventurer :level])
                     xp-to-next-level (get-in levels [:values level])
                     won-state (assoc-in new_state [:adventurer :in_battle?] false)]
-                (println "You won! You got" battle-xp "!")
+                (println "You won! You got" battle-xp "xp!")
+                ;; checking if you leveled up
                 (if (and xp-to-next-level (>= total-xp xp-to-next-level))
                   (do
-                    (println "You leveled up to level" (+ level 1) "xp!")
+                    (println "You leveled up to level" (+ level 1) "!")
                     (-> won-state
                         (update-in [:adventurer :level] inc)
                         (assoc-in [:adventurer :xp] 0)
@@ -423,7 +443,10 @@ There's a crown with sparkling jewels on top of its head. Its presence makes you
                   (assoc-in [:adventurer :visited] #{})))))))))
 
 
-
+;; choose_heal is almost the same as choose_attack, just healing instead, going through your turn
+;; then the enemies'. You will heal first, obviously, then the enemy will attack. There
+;; are no xp checks and level checks, because you will never win on a heal (there are no damaging effects to warrant this)
+;; same thing applies as you can't heal yourself outside of battle. 
 (defn choose_heal [state]
   (let [location (get-in state [:adventurer :location])
         enemies (get-in state [:rooms location :enemies])
@@ -440,6 +463,7 @@ There's a crown with sparkling jewels on top of its head. Its presence makes you
       (do
         (println "You healed" actual-heal "health!")
         (let [new-state
+              ;; iteration of enemy turns
               (reduce
                (fn [current-state [idx enemy]]
                  (let [attack-list (:attack_descs enemy)
@@ -448,19 +472,21 @@ There's a crown with sparkling jewels on top of its head. Its presence makes you
                        attack-damage (get (:attacks enemy) chosen-attack)
                        attack-desc (get attack-list chosen-attack)
                        enemy-health (:health enemy)]
+                   ;; same check is in choose_attack, an enemy can't deal damage if it is dead that turn.
+                   ;; This check just is applied before the enemy is taken out fo the picture
                    (if (> enemy-health 0)
                      (do
                        (println attack-desc)
                        (Thread/sleep 1000)
                        (update-in current-state [:adventurer :health_left] - attack-damage))
-                     (update-in current-state [:rooms location :enemies] remove_here idx))))
-               healed-state
-               (map-indexed vector enemies))]
+                     (update-in current-state [:rooms location :enemies] remove_here idx)))) healed-state (map-indexed vector enemies))]
+          ;; check, making sure you and the enemy have some health left
           (if (> (get-in new-state [:adventurer :health_left]) 0)
             (do
               (println "You have" (get-in new-state [:adventurer :health_left]) "/"
                        (get-in new-state [:adventurer :total_health]) "health left")
               new-state)
+            ;; death state, same inside of choose_attack
             (do
               (println "You died!")
               (-> (merge new-state init-state)
@@ -474,12 +500,14 @@ There's a crown with sparkling jewels on top of its head. Its presence makes you
                   (assoc-in [:adventurer :visited] #{})))))))))
 
 
+;; leaving the game (ctrl + c)
 (defn quit [state]
   (println "Goodbye!")
   (assoc state :done true))
 
 ;; # Dispatch
 
+;; list of commands
 (defn respond
   "Given a state and a canonicalized command, carry it out and return the new state."
   [state command]
