@@ -17,6 +17,9 @@
 ;; rand ints
 
 
+(defrecord XP_Values [levels values])
+(def levels (->XP_Values [0 1 2 3 4 5 6 7 8 9 10] [10 20 30 50 100 175 250 350 500 780 1000]))
+
 
 (defrecord Enemy [name desc attack_descs attacks health xp])
 
@@ -24,18 +27,48 @@
                    {0 "A grue swings at you, dealing 1 damage"
                     1 "A grue projects its shadow towards you, dealing 2 damage"}
                    {0 1
-                    1 2} 3 5))
+                    1 2} 3 10))
 
 (def mimic (->Enemy "Mimic" "There is a chest there, but it seems off, the mimic lunges!"
                     {0 "The mimic lunges at you, ripping you to pieces, dealing 5 damage"}
-                    {0 5} 10 1))
+                    {0 5} 40 1))
+
+(def man-eating-flower (->Enemy "Man Eater" "There are flowers wrigling their vines in your direction!"
+                    {0 "The flower nips at your knees, dealing 1 damage"
+                     1 "The flower wraps its vines around you, slashing you to bits, dealing 3 damage"}
+                    {0 1
+                     1 3} 5 5))
+
+(def the-oak-tree (->Enemy "The Big Oak" "There is a giant oak here, its stature stares above you, seems like it is guarding something!"
+                    {0 "The tree slides its branches at you, knocking you off your feet, dealing 2 damage!"}
+                    {0 2} 10 15))
+
+(def tiny-sprout (->Enemy "Ankle-Biting Sprout" "Too many tiny sprouts are at your ankles!"
+                           {0 "A tiny sprout nibbles your ankles, dealing 1 damage!"}
+                           {0 1} 2 2))
+
+(def blue-slime (->Enemy "Blue Slime" "There is a giant oak here, its stature stares above you, seems like it is guarding something!"
+                           {0 "A blue slime jumps at you, continuously, dealing 2 damage!"}
+                           {0 2} 8 10))
+
+(def king-slime (->Enemy "King Slime" "A huge sliime jumps at you, its crown gleaming with a ruby in the sky!"
+                         {0 "The king slime summons other slimes, which deal 2 damage!"
+                          1 "The king slime summons other slimes, which deal 2 damage!"
+                          2 "A ninja inside the giant slime summons a shuriken from the sky, slashing you, dealing 4 damage!"
+                          3 "The king slime jumps into the air, crushing you as it falls down, dealing 3 damage!"}
+                         {0 2
+                          1 2
+                          2 4
+                          3 3} 15 20))
 
 ;; Weapon object, helps the player deal more damage
 (defrecord Weapon [name damage location])
 
 (def wood_sword (->Weapon "Wooden Sword" 1 :foyer))
-(def zombie_arm (->Weapon "Zombie Arm" 2 :loot_room_1))
-(def weapons [wood_sword zombie_arm])
+(def zombie_arm (->Weapon "Zombie Arm" 2 :loot_room_2))
+(def beam_sword (->Weapon "Beam Sword" 5 :loot_room_1))
+(def starfury (->Weapon "Starfury" 3 :king_slime))
+(def weapons [wood_sword zombie_arm beam_sword])
 
 (def init-rooms
   {:foyer {:desc "The walls around you are filled with grass, vines and mold. You can hear metal creatching in your east. The sound seems to be coming in the south."
@@ -69,8 +102,8 @@
                  :title "in a run-down loot room"
                  :dir {:west :foyer}
                  :contents #{}
-                 :conains_weapon? false
-                 :to_battle? false
+                 :conains_weapon? true
+                 :to_battle? true
                  :enemies [mimic]
                  :id 3}
    :open_fields {:desc "You have stepped from the resting grounds and feel the sun beaming on your face. The world in front of you is huge, grass at your feet and flowers glowing in front of you. You see a sign that says 'Don't mess with the eyes'. Weird."
@@ -78,7 +111,7 @@
                  :dir {:west :man_eating_flowers
                        :east :the_big_tree
                        :south :sprout_field}
-                 :contents #{}
+                 :contents #{:old-key}
                  :conains_weapon? false
                  :to_battle? false
                  :enemies []
@@ -88,8 +121,8 @@
                         :dir {:east :open_fields}
                         :contents #{}
                         :contains_weapon? false
-                        :to_battle? false
-                        :enemies []
+                        :to_battle? true
+                        :enemies [man-eating-flower man-eating-flower]
                         :id 5}
    :the_big_tree {:desc "As you contine down the plains, a big oak tree seems to be swaying in the wind. You walk up as you notice that there is red fruit in its leaves. As you pick it, you feel wooden eyes staring at you. The tree is staring..."
                   :title "staring a giant oak tree"
@@ -98,8 +131,8 @@
                         :conains_weapon? false}
                   :contents #{}
                   :contains_weapon? false
-                  :to_battle? false
-                  :enemies []
+                  :to_battle? true
+                  :enemies [the-oak-tree]
                   :id 6}
    :loot_room_2 {:desc "The oak tree was guarding a chest! There are vines on an old creaking wooden chest, there is... an arm of a zombie? You don't question it."
                  :title "in the oak's chest room"
@@ -115,8 +148,8 @@
                         :south :slime_fall}
                   :contents #{}
                   :conains_weapon? false
-                  :to_battle? false
-                  :enemies []
+                  :to_battle? true
+                  :enemies [tiny-sprout tiny-sprout tiny-sprout tiny-sprout]
                   :id 8}
    :slime_fall {:desc "As you get deeper and deeper into the fields, you notice gelatin starting to fall from the sky. It seems that slime is falling, and you are caught in the middle. Three slimes land on your head. You are being attacked!"
                 :title "being swarmed by flying slimes"
@@ -124,7 +157,7 @@
                       :south :king_slime}
                 :contents #{}
                 :conains_weapon? false
-                :to_battle? false
+                :to_battle? true
                 :enemies []
                 :id 9}
    :king_slime {:desc "Finally, after spaying the slimes in your path, you feel the ground rumble, birds are flying away. It feels like the earth is shaking. A slime the size of a house has fallen right in front of you. 
@@ -132,9 +165,9 @@ There's a crown with sparkling jewels on top of its head. Its presence makes you
                 :title "in front of the king himself, King Slime!"
                 :dir {:north :slime_fall}
                 :contents #{}
-                :conains_weapon? false
-                :to_battle? false
-                :enemies []
+                :conains_weapon? true
+                :to_battle? true
+                :enemies [king-slime]
                 :id 10}})
 
 (defn remove_here [n idx]
@@ -143,7 +176,11 @@ There's a crown with sparkling jewels on top of its head. Its presence makes you
 
 (def init-items
   {:raw-egg {:desc "This is a raw egg.  You probably want to cook it before eating it."
-             :name "a raw egg"}})
+             :name "a raw egg"}
+   :old-key {:desc "This is a key that could be used somewhere in the future (unused yet)"
+             :name "an old key"}}
+)
+
 
 (def init-adventurer
   {:location :foyer
@@ -152,7 +189,9 @@ There's a crown with sparkling jewels on top of its head. Its presence makes you
    :total_health 10
    :health_left 10
    :attack 0
-   :level 1
+   :level 0
+   :xp 0
+   :heal_amount 3
    :in_battle? false
    :weapon wood_sword
    :seen #{}
@@ -184,10 +223,11 @@ There's a crown with sparkling jewels on top of its head. Its presence makes you
 (defn battle_state [state]
   "puts you into battle"
   (let [location (get-in state [:adventurer :location])
-        enemies (get-in state [:rooms location :enemies])]
-    (if (empty? enemies)
+        enemies (get-in state [:rooms location :enemies])
+        curr (get-in state [:adventurer :in_battle?])]
+    (if (or (= curr true) (empty? enemies))
       (do
-        (println "There are no enemies here") state)
+        (println "There are no enemies here or you are already in battle") state)
       (do
         (println "You have encountered something! You have encountered:")
         (doseq [enemy enemies]
@@ -214,7 +254,8 @@ There's a crown with sparkling jewels on top of its head. Its presence makes you
   [state dir]
   (let [location (get-in state [:adventurer :location])
         dest (get-in state [:rooms location :dir dir])
-        enemies (get-in state [:rooms location :enemies])]
+        enemies (get-in state [:rooms location :enemies])
+        total_health (get-in state [:adventurer :total_health])]
     (cond
       (seq enemies) (do
                       (println "There are still enemies here; you can't leave!")
@@ -226,7 +267,10 @@ There's a crown with sparkling jewels on top of its head. Its presence makes you
                     (println "You can't go that way.")
                     state)
       :else
-      (let [new-state (assoc-in state [:adventurer :location] dest)]
+      (let [moved-state (assoc-in state [:adventurer :location] dest)
+            new-state (if (= dest :rest_zone_1)
+                        (assoc-in moved-state [:adventurer :health_left] total_health)
+                        moved-state)]
         (doseq [item (get-in new-state [:adventurer :seen])]
           (println item))
         new-state))))
@@ -335,10 +379,27 @@ There's a crown with sparkling jewels on top of its head. Its presence makes you
           ;; checks after the enemy attack
           (cond
             ;; this check is checking if the battle is over, so the battle ends (win condition)
+            ;;this also computes their level after, and sees if the character also levels up
             (empty? (get-in new_state [:rooms location :enemies]))
-            (do
-             (println "You won!")
-             (assoc-in new_state [:adventurer :in_battle?] false))
+            (do 
+              ;;note that the way I am setting this up, you level up, but the excess xp will be discarded
+              ;;you will never level up twice in a row.
+              (let [battle-xp (reduce + 0 (map :xp enemies))
+                    current-xp (get-in new_state [:adventurer :xp])
+                    total-xp (+ current-xp battle-xp)
+                    level (get-in new_state [:adventurer :level])
+                    xp-to-next-level (get-in levels [:values level])
+                    won-state (assoc-in new_state [:adventurer :in_battle?] false)]
+                (println "You won! You got" battle-xp "!")
+                (if (and xp-to-next-level (>= total-xp xp-to-next-level))
+                  (do
+                    (println "You leveled up to level" (+ level 1) "xp!")
+                    (-> won-state
+                        (update-in [:adventurer :level] inc)
+                        (assoc-in [:adventurer :xp] 0)
+                        (update-in [:adventurer :attack] inc)
+                        (update-in [:adventurer :total_health] + 5)))
+                  (assoc-in won-state [:adventurer :xp] total-xp))))
             
             ;; this check will do whenever the player is alive and at least one enemy is still alive in the
             ;; current room
@@ -358,7 +419,60 @@ There's a crown with sparkling jewels on top of its head. Its presence makes you
                   (assoc-in [:adventurer :inventory] #{})
                   (assoc-in [:adventurer :weapon] wood_sword)
                   (assoc-in [:adventurer :seen] #{})
+                  (assoc-in [:adventurer :xp] (get-in new_state [:adventurer :xp]))
                   (assoc-in [:adventurer :visited] #{})))))))))
+
+
+
+(defn choose_heal [state]
+  (let [location (get-in state [:adventurer :location])
+        enemies (get-in state [:rooms location :enemies])
+        in-battle? (get-in state [:adventurer :in_battle?])
+        current-health (get-in state [:adventurer :health_left])
+        total-health (get-in state [:adventurer :total_health])
+        heal-amount (+ (get-in state [:adventurer :heal_amount]) (get-in state [:adventurer :level]))
+        actual-heal (min heal-amount (max 0 (- total-health current-health)))
+        healed-state (update-in state [:adventurer :health_left] + actual-heal)]
+    (if-not in-battle?
+      (do
+        (println "You can only heal during battle.")
+        state)
+      (do
+        (println "You healed" actual-heal "health!")
+        (let [new-state
+              (reduce
+               (fn [current-state [idx enemy]]
+                 (let [attack-list (:attack_descs enemy)
+                       attack-amount (count attack-list)
+                       chosen-attack (rand-int attack-amount)
+                       attack-damage (get (:attacks enemy) chosen-attack)
+                       attack-desc (get attack-list chosen-attack)
+                       enemy-health (:health enemy)]
+                   (if (> enemy-health 0)
+                     (do
+                       (println attack-desc)
+                       (Thread/sleep 1000)
+                       (update-in current-state [:adventurer :health_left] - attack-damage))
+                     (update-in current-state [:rooms location :enemies] remove_here idx))))
+               healed-state
+               (map-indexed vector enemies))]
+          (if (> (get-in new-state [:adventurer :health_left]) 0)
+            (do
+              (println "You have" (get-in new-state [:adventurer :health_left]) "/"
+                       (get-in new-state [:adventurer :total_health]) "health left")
+              new-state)
+            (do
+              (println "You died!")
+              (-> (merge new-state init-state)
+                  (assoc-in [:adventurer :location] :foyer)
+                  (assoc-in [:adventurer :health_left] (get-in new-state [:adventurer :total_health]))
+                  (assoc-in [:adventurer :in_battle?] false)
+                  (assoc-in [:adventurer :inventory] #{})
+                  (assoc-in [:adventurer :weapon] wood_sword)
+                  (assoc-in [:adventurer :seen] #{})
+                  (assoc-in [:adventurer :xp] (get-in new-state [:adventurer :xp]))
+                  (assoc-in [:adventurer :visited] #{})))))))))
+
 
 (defn quit [state]
   (println "Goodbye!")
@@ -387,8 +501,9 @@ There's a crown with sparkling jewels on top of its head. Its presence makes you
     [:i]           (check_inventory state)
     [:battle]      (battle_state state)
     [:attack index] (choose_attack state index)
+    [:heal]        (choose_heal state)
     
-    ;; TODO:  examine, take, drop, ...
+    
     [:quit]        (quit state)
     :else          (do (println "I don't understand.") state)))
 
