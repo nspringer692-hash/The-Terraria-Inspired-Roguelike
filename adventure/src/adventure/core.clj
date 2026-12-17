@@ -13,13 +13,22 @@
 ;; Enemies to attack
 ;; The first value is the enemy (mostly for code readibility), the second is the enemy description,
 ;; third is the attack descriptions and the final one is the actual damage values
-(defrecord Enemy [name desc attack_descs attacks health])
+
+;; rand ints
+
+
+
+(defrecord Enemy [name desc attack_descs attacks health xp])
 
 (def grue (->Enemy "Grue" "The ghose figure floats above the ground, staring at you from the distance"
                    {0 "A grue swings at you, dealing 1 damage"
                     1 "A grue projects its shadow towards you, dealing 2 damage"}
                    {0 1
-                    1 2} 5))
+                    1 2} 3 5))
+
+(def mimic (->Enemy "Mimic" "There is a chest there, but it seems off, the mimic lunges!"
+                    {0 "The mimic lunges at you, ripping you to pieces, dealing 5 damage"}
+                    {0 5} 10 1))
 
 ;; Weapon object, helps the player deal more damage
 (defrecord Weapon [name damage location])
@@ -36,7 +45,7 @@
            :contents #{:raw-egg}
            :conains_weapon? false
            :to_battle? false
-           :enemies #{}
+           :enemies []
            :id 0}
    :grue-pen {:desc "It is very dark. The light from the foyer has dimmed. You can feel something crawling across your spine. You have discovered a grue!"
               :title "in the grue pen"
@@ -45,7 +54,7 @@
               :contents #{}
               :conains_weapon? false
               :to_battle? true
-              :enemies [grue grue]
+              :enemies [grue]
               :id 1}
    :rest_zone_1 {:desc "You have found a resting grounds. There is a fire and the grue is slain. You can rest and take some time until you are ready. !!You will not be able to come back once you go south!!"
                  :title "in the resting grounds"
@@ -62,7 +71,7 @@
                  :contents #{}
                  :conains_weapon? false
                  :to_battle? false
-                 :enemies []
+                 :enemies [mimic]
                  :id 3}
    :open_fields {:desc "You have stepped from the resting grounds and feel the sun beaming on your face. The world in front of you is huge, grass at your feet and flowers glowing in front of you. You see a sign that says 'Don't mess with the eyes'. Weird."
                  :title "the open flower fields"
@@ -128,6 +137,9 @@ There's a crown with sparkling jewels on top of its head. Its presence makes you
                 :enemies []
                 :id 10}})
 
+(defn remove_here [n idx]
+  (into (subvec n 0 idx) (subvec n (inc idx)))
+  )
 
 (def init-items
   {:raw-egg {:desc "This is a raw egg.  You probably want to cook it before eating it."
@@ -139,7 +151,7 @@ There's a crown with sparkling jewels on top of its head. Its presence makes you
    :tick 0
    :total_health 10
    :health_left 10
-   :attack 2
+   :attack 0
    :level 1
    :in_battle? false
    :weapon wood_sword
@@ -151,6 +163,9 @@ There's a crown with sparkling jewels on top of its head. Its presence makes you
    :items init-items
    :adventurer init-adventurer})
 
+(def reset-state
+  {:rooms init-rooms
+   :items init-items})
 ;; # Parsing
 
 (defn canonicalize
@@ -186,8 +201,9 @@ There's a crown with sparkling jewels on top of its head. Its presence makes you
   "Say where the adventurer is.  Give the long description on the first visit."
   [state]
   (let [location (get-in state [:adventurer :location])
-        room (get-in state [:rooms location])]
-    (print (str "You are " (:title room) "."))
+        room (get-in state [:rooms location])] 
+    (if (false? (get-in state [:adventurer :in_battle?]))
+      (print (str "You are " (:title room) ".")))
     (when-not (contains? (get-in state [:adventurer :seen]) location)
       (print (str " " (:desc room))))
     (println)
@@ -274,46 +290,75 @@ There's a crown with sparkling jewels on top of its head. Its presence makes you
 
 ;; here the idea will be to be used when the player attacks an enemy
 (defn choose_attack [state enemy_idx]
-  (let [damage (get-in state [:adventurer :weapon :damage])
+  (let [damage (+ (get-in state [:adventurer :weapon :damage]) (get-in state [:adventurer :attack])) 
         location (get-in state [:adventurer :location])
         enemies (get-in state [:rooms location :enemies])
         enemy_list_size (count enemies)
-        enemy_idx (parse-long (name enemy_idx))]
-
+        enemy_idx (parse-long (name enemy_idx))
+        curr_state (get-in state [:adventurer :in_battle?])]
+;;valid enemy or not
     (if
-     (or (nil? enemy_idx) (>= enemy_idx enemy_list_size) (< enemy_idx 0))
+     (or (nil? enemy_idx) (>= enemy_idx enemy_list_size) (< enemy_idx 0) (= curr_state false)) 
       (do
-        (println "That is not an enemy!") state)
+        (println "You swung your weapon, but somehow there was nothing there!") state)
       (do
         (println "You dealt" damage "damage!")
-        (Thread/sleep 1000)
-
-        ;; iterating through enemy attacks
-
-        ;; To clear confusion, attack_list is the descriptions of the given enemy and the attack_desc gets
-        ;; that exact wording. The attack amount is the size of the enemy's attack pool. Chosen attack is pretty
-        ;; self explainatory.
-
-        (let [new_state
+        (let [damaged_state (update-in state [:rooms location :enemies enemy_idx :health] - damage)
+              damaged-enemies (get-in damaged_state [:rooms location :enemies])
+              _ (Thread/sleep 1000)
+              _ (doseq [enemy damaged-enemies]
+                  (let [enemy_name (get enemy :name)
+                        enemy_health (get enemy :health)]
+                    (println "A" enemy_name "has" enemy_health "left")))
+              _ (Thread/sleep 1000)
+              new_state
               (reduce
-               (fn [current-state enemy]
+               (fn [current-state [idx enemy]]
+
                  (let [attack_list (:attack_descs enemy)
                        attack_amount (count attack_list)
                        chosen_attack (rand-int attack_amount)
                        attack_damage (get (:attacks enemy) chosen_attack)
                        attack_desc (get attack_list chosen_attack)
                        enemy_health (:health enemy)]
-                   
                    (if (> enemy_health 0)
                      (do
                        (println attack_desc)
                        (Thread/sleep 1000)
-                       (update-in current-state [:adventurer :health_left] - attack_damage)) current-state)))
-               state
-               enemies)]
-          (println "You have" (get-in new_state [:adventurer :health_left]) "/"
-                   (get-in new_state [:adventurer :total_health])
-                   "health left") new_state)))))
+                       (update-in current-state [:adventurer :health_left] - attack_damage))
+                     (update-in current-state [:rooms location :enemies] remove_here idx))))
+               damaged_state
+               (map-indexed vector damaged-enemies))]
+
+
+
+          ;; checks after the enemy attack
+          (cond
+            ;; this check is checking if the battle is over, so the battle ends (win condition)
+            (empty? (get-in new_state [:rooms location :enemies]))
+            (do
+             (println "You won!")
+             (assoc-in new_state [:adventurer :in_battle?] false))
+            
+            ;; this check will do whenever the player is alive and at least one enemy is still alive in the
+            ;; current room
+            (> (get-in new_state [:adventurer :health_left]) 0)
+            (do (println "You have" (get-in new_state [:adventurer :health_left]) "/"
+                         (get-in new_state [:adventurer :total_health]) "health left") new_state)
+            
+            ;; this is the check that decides when the player dies, reseting the rooms, the player room,
+            ;; basically everything except for their level
+            :else
+            (do
+              (println "You died!")
+              (-> (merge new_state init-state)
+                  (assoc-in [:adventurer :location] :foyer)
+                  (assoc-in [:adventurer :health_left] (get-in new_state [:adventurer :total_health]))
+                  (assoc-in [:adventurer :in_battle?] false)
+                  (assoc-in [:adventurer :inventory] #{})
+                  (assoc-in [:adventurer :weapon] wood_sword)
+                  (assoc-in [:adventurer :seen] #{})
+                  (assoc-in [:adventurer :visited] #{})))))))))
 
 (defn quit [state]
   (println "Goodbye!")
@@ -354,7 +399,11 @@ There's a crown with sparkling jewels on top of its head. Its presence makes you
   [& args]
   (loop [state init-state]
     (let [state (status state)
-          _ (println "What do you want to do?")
+          _ (if (false? (get-in state [:adventurer :in_battle?]))
+              (println "What do you want to do? [south, north, west, east, inventory, examine, or battle if in the presence of an enemy]")
+              (println "What do you want to do? ['attack 0', 'attack 1', etc.., or heal]")
+              )
+
           _ (print "> ")
           _ (flush)
           line (read-line)]
